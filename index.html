@@ -45,6 +45,7 @@ h2 { font-size: 1.2rem }
 section.team { display: grid; gap: 8px }
 .team-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px }
 .team-head .meta { color: var(--muted); font-size: .85rem }
+.team.standalone { border-top: 2px solid var(--line); padding-top: 22px }
 .team.command .ledger { border-color: var(--accent) }
 .ledger { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto }
 table { width: 100%; border-collapse: collapse; min-width: 1040px }
@@ -244,7 +245,9 @@ const TEAMS = [
   { key: "2א", title: "צוות 2א" },
   { key: "2ב", title: "צוות 2ב" },
   { key: "2ג", title: "צוות 2ג" },
+  { key: "מפיק", title: "צוות מפיק", standalone: true }, // not part of the platoon: own stats, never in the staffing check
 ];
+const inPlatoon = s => !TEAMS.find(t => t.key === s.team)?.standalone;
 const state = { soldiers: new Map(), open: new Set(), editingQuals: null, confirm: null, draft: null, confirmReq: null, canWrite: true, ready: false };
 let db = null, col = null, pendingRender = false, drag = null;
 
@@ -279,7 +282,8 @@ function setStatus(text, kind) {
   s.classList.toggle("err", kind === true || kind === "err"); s.classList.toggle("ok", kind === "ok");
   clearTimeout(statusTimer); if (kind === "ok") statusTimer = setTimeout(() => { s.textContent = ""; s.className = "status" }, 3000);
 }
-const roleOf = s => s.role || DEFAULT_ROLE;
+const defaultRole = s => inPlatoon(s) ? DEFAULT_ROLE : "";
+const roleOf = s => s.role || defaultRole(s);
 const GRIP = '<svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><g fill="currentColor"><circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/><circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/><circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/></g></svg>';
 const CHEV = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -315,11 +319,11 @@ function render() {
   document.getElementById("loading").hidden = state.ready;
   if (!state.ready) { root.replaceChildren(); return }
   root.classList.toggle("ro", !state.canWrite);
-  const all = [...state.soldiers.values()];
+  const all = [...state.soldiers.values()].filter(inPlatoon);
   const reqs = all.flatMap(s => s.requests || []);
   const stats = h("div", { class: "stats" },
     stat(all.length, "סה\"כ בפלגה"),
-    ...TEAMS.slice(1).map(t => stat(all.filter(s => s.team === t.key).length, t.title)),
+    ...TEAMS.slice(1).filter(t => !t.standalone).map(t => stat(all.filter(s => s.team === t.key).length, t.title)),
     stat(all.filter(s => (s.requests || []).length).length, "חיילים עם בקשות"),
     stat(reqs.length, "בקשות היעדרות"),
   );
@@ -335,9 +339,11 @@ function teamSection(t) {
   const tbody = h("tbody", { "data-team": t.key });
   for (const s of list) { tbody.append(soldierRow(s)); if (state.open.has(s.id)) tbody.append(detailRow(s)) }
   if (!list.length) tbody.append(h("tr", {}, h("td", { colspan: 8, class: "addrow", style: "color:var(--muted)" }, "אין חיילים בטבלה הזו.")));
-  return h("section", { class: "team" + (t.key === "command" ? " command" : ""), "aria-label": t.title || "מפל\"ג וסמל" },
+  return h("section", { class: "team" + (t.key === "command" ? " command" : t.standalone ? " standalone" : ""), "aria-label": t.title || "מפל\"ג וסמל" },
     t.title ? h("div", { class: "team-head" }, h("h2", {}, t.title),
-      h("span", { class: "meta" }, teamCount(list.length), withReq ? ` · ${withReq} עם בקשות` : "")) : null,
+      t.standalone ? null : h("span", { class: "meta" }, teamCount(list.length), withReq ? ` · ${withReq} עם בקשות` : "")) : null,
+    t.standalone ? h("div", { class: "stats" },
+      stat(list.length, "סה\"כ בצוות"), stat(withReq, "חיילים עם בקשות"), stat(list.flatMap(s => s.requests || []).length, "בקשות היעדרות")) : null,
     h("div", { class: "ledger" },
       h("table", {},
         h("colgroup", {}, ...["tog", "name", "role", "ma", "phone", "quals", "logi", "req"].map(c => h("col", { class: "c-" + c }))),
@@ -379,7 +385,7 @@ function soldierRow(s) {
       h("button", { class: "tog", "aria-expanded": open, "aria-label": `בקשות של ${s.name || "חייל"}`, html: CHEV,
         onclick: () => { open ? state.open.delete(s.id) : state.open.add(s.id); state.confirm = null; if (open && state.draft?.sid === s.id) state.draft = null; render() } }))),
     h("td", {}, field(s, "name", "name", "שם החייל")),
-    h("td", {}, field(s, "role", "", "תפקיד", DEFAULT_ROLE)),
+    h("td", {}, field(s, "role", "", "תפקיד", defaultRole(s))),
     h("td", {}, field(s, "ma", "ma", "מ.א")),
     h("td", {}, field(s, "phone", "ma phone", "טלפון")),
     h("td", {}, qualsCell),
@@ -506,7 +512,7 @@ function addSoldier(team) {
   if (!col) return;
   const ref = col.doc();
   const order = Math.max(-1, ...sortedTeam(team).map(s => s.order ?? 0)) + 1;
-  const s = { id: ref.id, team, order, name: "", role: DEFAULT_ROLE, ma: "", phone: "", quals: [], logistics: [], requests: [] };
+  const s = { id: ref.id, team, order, name: "", role: defaultRole({ team }), ma: "", phone: "", quals: [], logistics: [], requests: [] };
   state.soldiers.set(ref.id, s); state.open.add(ref.id); save(ref.id, "החייל נוסף"); render();
   document.getElementById(`f-${ref.id}-name`)?.focus();
 }
@@ -603,7 +609,7 @@ function assignable(people) {
   return flow;
 }
 function dayStatus(day) {
-  const all = [...state.soldiers.values()];
+  const all = [...state.soldiers.values()].filter(inPlatoon);
   const absent = all.filter(s => absenceOn(s, day));
   const teamIdx = s => TEAMS.findIndex(t => t.key === s.team);
   const crew = all.filter(s => !absenceOn(s, day)).sort((a, b) => teamIdx(a) - teamIdx(b) || (a.order ?? 0) - (b.order ?? 0)).map(s => ({ s, caps: capsOf(s) }));
@@ -620,6 +626,9 @@ const CYCLE_START = "2026-11-09", CYCLE_DAYS = 14, ON_DAYS = 8;
 function onLine(day) {
   if (day < "2026-11-05") return true;
   if (day < CYCLE_START) return false;
+  // changes to the regular cycle
+  if (day >= "2026-12-15" && day <= "2026-12-23") return false;
+  if (day >= "2026-12-29") return true;
   const n = Math.round((new Date(day + "T12:00:00") - new Date(CYCLE_START + "T12:00:00")) / 864e5);
   return n % CYCLE_DAYS < ON_DAYS;
 }
@@ -668,7 +677,8 @@ function renderCalendar() {
         h("li", {}, "מתוך החיילים צריך לפחות 3 עם נט\"ר תומ\"ת, אחד עם נט\"ר אלפ\"א ו-3 כוונים."),
         h("li", {}, "אדם אחד ממלא תפקיד אחד בלבד, לכן המערכת בודקת שאפשר לשבץ את כולם בלי כפילות."),
         h("li", {}, "ההכשרות נלקחות מהתפקיד ומההכשרות של כל חייל. למשל תפקיד \"נהג תומת\" או הכשרה \"נט\"ר תומת\" נחשבים נט\"ר תומ\"ת, והכשרה מסומנת \"שלול\" לא נספרת."),
-        h("li", {}, "המפל\"ג והסמל נספרים כמו כל חייל אחר, לפי ההכשרות שלהם.")))));
+        h("li", {}, "המפל\"ג והסמל נספרים כמו כל חייל אחר, לפי ההכשרות שלהם."),
+        h("li", {}, "צוות מפיק לא נספר בפלגה ולא משפיע על החישוב.")))));
   if (calState.openDay) openDay(calState.openDay, true);
 }
 
