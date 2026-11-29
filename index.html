@@ -520,12 +520,12 @@ function addSoldier(team) {
 /* ---------- calendar: daily staffing check ---------- */
 // Each slot needs a different person; a person fills at most one slot.
 const SLOTS = [
-  { key: "cmd", label: "מ\"כ", need: 3 },
-  { key: "tomat", label: "נט\"ר תומ\"ת", need: 3 },
+  { key: "cmd", label: "מ\"כ", need: 4 },
+  { key: "tomat", label: "נט\"ר תומ\"ת", need: 4 },
   { key: "alpha", label: "נט\"ר אלפ\"א", need: 1 },
-  { key: "kavan", label: "כוון", need: 3 },
+  { key: "kavan", label: "כוון", need: 4 },
 ];
-const TOTAL_NEED = 21; // 3 מ"כ + 18 חיילים; the specialists are part of the 18
+const TOTAL_NEED = 28; // 4 מ"כ + 24 חיילים; the specialists are part of the 24
 const MONTHS = [{ y: 2026, m: 10, name: "נובמבר 2026" }, { y: 2026, m: 11, name: "דצמבר 2026" }];
 const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
@@ -673,8 +673,8 @@ function renderCalendar() {
     h("div", { class: "grid7" }, ...WEEKDAYS.map(w => h("div", { class: "wd" }, w)), ...cells),
     h("details", { class: "rules" }, h("summary", {}, "איך נקבע אם תקין"),
       h("ul", {},
-        h("li", {}, `בכל יום צריך לפחות ${TOTAL_NEED} אנשים: 3 מ"כ ועוד 18 חיילים. מפקדים נוספים נספרים כחיילים.`),
-        h("li", {}, "מתוך החיילים צריך לפחות 3 עם נט\"ר תומ\"ת, אחד עם נט\"ר אלפ\"א ו-3 כוונים."),
+        h("li", {}, `בכל יום צריך לפחות ${TOTAL_NEED} אנשים: 4 מ"כ ועוד 24 חיילים. מפקדים נוספים נספרים כחיילים.`),
+        h("li", {}, "מתוך החיילים צריך לפחות 4 עם נט\"ר תומ\"ת, אחד עם נט\"ר אלפ\"א ו-4 כוונים."),
         h("li", {}, "אדם אחד ממלא תפקיד אחד בלבד, לכן המערכת בודקת שאפשר לשבץ את כולם בלי כפילות."),
         h("li", {}, "ההכשרות נלקחות מהתפקיד ומההכשרות של כל חייל. למשל תפקיד \"נהג תומת\" או הכשרה \"נט\"ר תומת\" נחשבים נט\"ר תומ\"ת, והכשרה מסומנת \"שלול\" לא נספרת."),
         h("li", {}, "המפל\"ג והסמל נספרים כמו כל חייל אחר, לפי ההכשרות שלהם."),
